@@ -1,0 +1,25 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_leather": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          { "items": [ "minecraft:leather" ] }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "plashpalatka:plash_palatka"
+      }
+    }
+  },
+  "requirements": [
+    [ "has_leather", "has_the_recipe" ]
+  ],
+  "rewards": {
+    "recipes": [ "plashpalatka:plash_palatka" ]
+  }
+}
