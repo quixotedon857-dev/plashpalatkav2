@@ -90,6 +90,8 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
     private static final Topology[] PIECES = {CAPE, HOOD, FLAP_R, FLAP_L, CORD_R, CORD_L, LIP_R, LIP_L};
     private static final int IDX_CAPE = 0;
     private static final int IDX_HOOD = 1;
+    private static final int IDX_CORD_R = 4;
+    private static final int IDX_CORD_L = 5;
     private static final float WELD_STIFFNESS = 0.8F;
     private static final float CAPE_WALL = 2.2F;   // in body space: the cape stays behind this plane
 
@@ -189,8 +191,15 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
     private final float[] capB = new float[12];
     private final float[] pt3 = new float[3];
 
+    /** Brightness (0..1) of an average pixel of the worn textures; the dye colour is divided by it to get the tint. */
+    public static final float TEXTURE_LEVEL = 235.0F / 255.0F;
+
+    private final ModelPart cordStrip;
+    private boolean clothDrawn;
+
     public PlashPalatkaModel(ModelPart root) {
         super(root);
+        this.cordStrip = root.getChild("cord_strip");
     }
 
     /** Called from {@link ClientModEvents} each time models are (re)baked. */
@@ -228,7 +237,10 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
 
         // Collar band + the strip of drawstring that goes round the neck (negative deformation = thin).
         root.addOrReplaceChild("body", CubeListBuilder.create()
-                        .texOffs(0, 34).addBox(-4.5F, -0.5F, -3.0F, 9.0F, 2.0F, 1.0F, new CubeDeformation(-0.25F))
+                        .texOffs(0, 34).addBox(-4.5F, -0.5F, -3.0F, 9.0F, 2.0F, 1.0F, new CubeDeformation(-0.25F)),
+                PartPose.ZERO);
+        // the neck strip is its own part: the dye tints the canvas, but the drawstring stays white
+        root.addOrReplaceChild("cord_strip", CubeListBuilder.create()
                         .texOffs(98, 0).addBox(-3.0F, 0.6F, -3.5F, 6.0F, 1.0F, 1.0F, new CubeDeformation(-0.3F)),
                 PartPose.ZERO);
 
@@ -565,6 +577,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
      * because only there are the final limb poses known.
      */
     public void prepare(LivingEntity e, float pt) {
+        this.clothDrawn = false;   // dyeable armor is rendered in two passes; the cloth is drawn in the first only
         ClothState s = STATES.computeIfAbsent(e, k -> new ClothState());
         this.current = s;
 
@@ -634,11 +647,20 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
+        boolean firstPass = !this.clothDrawn;
+        // the armor layer hands us the dye colour; the textures are neutral grey, so it becomes a tint
+        float tr = Math.min(1.0F, red / TEXTURE_LEVEL);
+        float tg = Math.min(1.0F, green / TEXTURE_LEVEL);
+        float tb = Math.min(1.0F, blue / TEXTURE_LEVEL);
+
         // rigid parts first (collar, neck strip), into the buffer the armor layer gave us
-        super.renderToBuffer(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+        super.renderToBuffer(poseStack, buffer, packedLight, packedOverlay, tr, tg, tb, alpha);
+        this.cordStrip.copyFrom(this.body);
+        this.cordStrip.render(poseStack, buffer, packedLight, packedOverlay, 1.0F, 1.0F, 1.0F, alpha);
 
         ClothState s = this.current;
-        if (s != null) {
+        if (s != null && firstPass) {
+            this.clothDrawn = true;
             updatePoses();
             for (int k = 0; k < PIECES.length; k++) {
                 if (!s.pieces[k].ready) {
@@ -656,7 +678,9 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
                     .getBuffer(RenderType.armorCutoutNoCull(CLOTH_TEXTURE));
             PoseStack.Pose pose = poseStack.last();
             for (int k = 0; k < PIECES.length; k++) {
-                drawCloth(s.pieces[k], PIECES[k], pose, clothBuffer, packedOverlay, packedLight, red, green, blue, alpha);
+                boolean cord = k == IDX_CORD_R || k == IDX_CORD_L;   // the drawstring ends stay white
+                drawCloth(s.pieces[k], PIECES[k], pose, clothBuffer, packedOverlay, packedLight,
+                        cord ? 1.0F : tr, cord ? 1.0F : tg, cord ? 1.0F : tb, alpha);
             }
         }
     }

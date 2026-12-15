@@ -14,16 +14,28 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.DyeableLeatherItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 
-public class PlashPalatkaItem extends ArmorItem {
+/** Dyeable like leather armor: put it in a crafting grid with any dyes, wash the colour off in a water cauldron. */
+public class PlashPalatkaItem extends ArmorItem implements DyeableLeatherItem {
+
+    /** The standard-issue olive-khaki, used while the cape is undyed. */
+    public static final int DEFAULT_COLOR = 0x6B6E58;
 
     public PlashPalatkaItem(Properties properties) {
         super(PlashArmorMaterial.INSTANCE, ArmorItem.Type.CHESTPLATE, properties);
+    }
+
+    @Override
+    public int getColor(ItemStack stack) {
+        CompoundTag display = stack.getTagElement("display");
+        return display != null && display.contains("color", 99) ? display.getInt("color") : DEFAULT_COLOR;
     }
 
     @Override
@@ -35,6 +47,10 @@ public class PlashPalatkaItem extends ArmorItem {
     /** Points the armor renderer at our own worn texture instead of the vanilla "<material>_layer_1" path. */
     @Override
     public @Nullable String getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
+        if ("overlay".equals(type)) {
+            // dyeable armor is drawn twice (tinted base, then an untinted overlay); we have nothing for the overlay pass
+            return PlashPalatkaMod.MODID + ":textures/models/armor/plash_palatka_overlay.png";
+        }
         return PlashPalatkaMod.MODID + ":textures/models/armor/plash_palatka.png";
     }
 
