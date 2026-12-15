@@ -399,6 +399,8 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
         // across the sheet, from the front edge to the back edge (which joins the cape): where it sits in z
         float[] zAcross = {-2.9F, -2.6F, -2.2F, -0.8F, 1.0F, 2.6F};
         float[] frontRow = {0.75F, 0.9F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F};   // near the neck the front edge stays short
+        float[] hemRow = {0, 0, 0, 0, 0, 0, 0, 0, 0.5F, 1.0F};                     // the hem is rounded, not cut straight
+        float[] hemAcross = {2.0F, 0.8F, 0.0F, 0.0F, 0.8F, 2.0F};
         float radius = 3.4F;
         float[] lx = new float[nc * nr];
         float[] ly = new float[nc * nr];
@@ -413,7 +415,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
                 }
                 float curl = radius - Mth.sqrt(Math.max(0.0F, radius * radius - z * z));
                 lx[i] = side * (ax[r] - wrap[r] * curl);
-                ly[i] = ay[r];
+                ly[i] = ay[r] - hemRow[r] * hemAcross[k];
                 lz[i] = z;
             }
         }
@@ -429,7 +431,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
      */
     private static Topology makeLip(int side) {
         int nc = 4;
-        int nr = 7;
+        int nr = 10;
         Topology cover = side < 0 ? FLAP_R : FLAP_L;
         int coverCol = side < 0 ? 0 : cover.nc - 1;      // the front edge of the cover
         float[] lx = new float[nc * nr];
@@ -437,9 +439,10 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
         float[] lz = new float[nc * nr];
         for (int r = 0; r < nr; r++) {
             float t = (float) r / (nr - 1);
-            float y = -0.6F + r * 1.65F;
+            float y = -0.6F + r * 1.0F;
             float outer = Math.abs(coverEdge(cover, coverCol, y, 0));
-            float inner = 5.2F + (outer - 5.2F) * (float) Math.pow(t, 1.3);
+            float curve = 0.55F * t + 0.45F * t * t;                // smooth curved edge, steeper towards the tip
+            float inner = 5.0F + (outer - 5.0F) * curve;
             inner = Math.min(inner, outer - 0.4F);       // keep a little width at the tip
             for (int c = 0; c < nc; c++) {
                 int i = r * nc + c;
