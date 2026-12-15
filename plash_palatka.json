@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "plashpalatka:item/plash_palatka",
+    "layer1": "plashpalatka:item/plash_palatka_overlay"
+  }
+}
