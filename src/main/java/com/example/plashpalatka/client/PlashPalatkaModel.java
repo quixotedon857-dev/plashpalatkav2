@@ -134,6 +134,45 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
         }
     }
 
+    // The outer edge of each front drape is tied to the front edge of the shoulder cover (same idea as above).
+    private static final int[] LIPSEAM_PIECE;   // front drape (index into PIECES)
+    private static final int[] LIPSEAM_LIP;     // particle on the front drape
+    private static final int[] LIPSEAM_A;       // upper particle on the cover's front edge
+    private static final int[] LIPSEAM_B;       // lower particle on the cover's front edge
+    private static final float[] LIPSEAM_T;
+
+    static {
+        int total = (LIP_R.nr - 1) * 2;
+        LIPSEAM_PIECE = new int[total];
+        LIPSEAM_LIP = new int[total];
+        LIPSEAM_A = new int[total];
+        LIPSEAM_B = new int[total];
+        LIPSEAM_T = new float[total];
+        int n = 0;
+        for (int p = 6; p <= 7; p++) {
+            Topology lip = PIECES[p];
+            Topology cover = p == 6 ? FLAP_R : FLAP_L;
+            int outerCol = p == 6 ? lip.nc - 1 : 0;
+            int coverCol = p == 6 ? 0 : cover.nc - 1;
+            for (int r = 1; r < lip.nr; r++) {
+                int i = r * lip.nc + outerCol;
+                float y = lip.ly[i];
+                int rr = 3;
+                while (rr < cover.nr - 2 && cover.ly[(rr + 1) * cover.nc + coverCol] < y) {
+                    rr++;
+                }
+                float y0 = cover.ly[rr * cover.nc + coverCol];
+                float y1 = cover.ly[(rr + 1) * cover.nc + coverCol];
+                LIPSEAM_PIECE[n] = p;
+                LIPSEAM_LIP[n] = i;
+                LIPSEAM_A[n] = rr * cover.nc + coverCol;
+                LIPSEAM_B[n] = (rr + 1) * cover.nc + coverCol;
+                LIPSEAM_T[n] = Mth.clamp((y - y0) / (y1 - y0), 0.0F, 1.0F);
+                n++;
+            }
+        }
+    }
+
     @Nullable
     private ClothState current;
 
@@ -382,28 +421,49 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
     }
 
     /**
-     * Loose front panel of the shoulder cover: hangs from the front edge of the cover down the front of the
-     * shoulder. Unlike the cover it is not rigid, so the swinging arm just pushes it aside and it never turns
-     * into a stiff plate in front of the chest. side: -1 = right, +1 = left.
+     * Loose front drape of the shoulder cover: a tapered sheet that hangs from the front of the shoulder and
+     * runs diagonally down the front of the upper arm, wide at the neck side and narrowing to a point at the
+     * outside of the arm (a curved front edge, not a rectangle). Its outer edge is the cover's own front edge, so
+     * the two are one piece of cloth. Unlike the cover it is not rigid, so the swinging arm pushes it aside and it
+     * never turns into a stiff plate in front of the chest. side: -1 = right, +1 = left.
      */
     private static Topology makeLip(int side) {
-        int nc = 3;
-        int nr = 5;
-        float[] ax = {5.6F, 6.8F, 8.0F};
-        float[] top = {-1.1F, -1.1F, -0.6F};   // the front edge of the shoulder cover
+        int nc = 4;
+        int nr = 7;
+        Topology cover = side < 0 ? FLAP_R : FLAP_L;
+        int coverCol = side < 0 ? 0 : cover.nc - 1;      // the front edge of the cover
         float[] lx = new float[nc * nr];
         float[] ly = new float[nc * nr];
         float[] lz = new float[nc * nr];
         for (int r = 0; r < nr; r++) {
+            float t = (float) r / (nr - 1);
+            float y = -0.6F + r * 1.65F;
+            float outer = Math.abs(coverEdge(cover, coverCol, y, 0));
+            float inner = 5.2F + (outer - 5.2F) * (float) Math.pow(t, 1.3);
+            inner = Math.min(inner, outer - 0.4F);       // keep a little width at the tip
             for (int c = 0; c < nc; c++) {
                 int i = r * nc + c;
-                int k = side < 0 ? c : nc - 1 - c;
-                lx[i] = side * ax[k];
-                ly[i] = top[k] + r * 1.4F;
+                int k = side < 0 ? c : nc - 1 - c;       // k = 0 is the inner edge, nc-1 the outer edge
+                float dist = inner + (outer - inner) * k / (nc - 1);
+                lx[i] = side * dist;
+                ly[i] = y + (shoulderY(dist) + 0.6F) * (1.0F - t);
                 lz[i] = -2.9F;
             }
         }
         return new Topology(nc, nr, lx, ly, lz, 106, 64, 22, 28, MODE_FLAP, 1, 0.3F, 1.4F, 0.4F);
+    }
+
+    /** Rest position (axis 0 = x, 1 = y, 2 = z) of a cover's edge column at height y, between its rows 3.. */
+    private static float coverEdge(Topology f, int col, float y, int axis) {
+        float[] v = axis == 0 ? f.lx : axis == 1 ? f.ly : f.lz;
+        int rr = 3;
+        while (rr < f.nr - 2 && f.ly[(rr + 1) * f.nc + col] < y) {
+            rr++;
+        }
+        float y0 = f.ly[rr * f.nc + col];
+        float y1 = f.ly[(rr + 1) * f.nc + col];
+        float t = Mth.clamp((y - y0) / (y1 - y0), 0.0F, 1.0F);
+        return v[rr * f.nc + col] * (1.0F - t) + v[(rr + 1) * f.nc + col] * t;
     }
 
     /** One end of the neck drawstring: a thin ribbon hanging from the knot. */
@@ -580,6 +640,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
                 step(s);
             }
             snapSeams(s);
+            snapLips(s);
             // the cloth has its own texture; asking for it ends the armor batch, which is fine: we are done with it
             VertexConsumer clothBuffer = Minecraft.getInstance().renderBuffers().bufferSource()
                     .getBuffer(RenderType.armorCutoutNoCull(CLOTH_TEXTURE));
@@ -731,6 +792,28 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
             cover.px[a] += dx;
             cover.py[a] += dy;
             cover.pz[a] += dz;
+        }
+    }
+
+    /** Keeps the outer edge of each front drape exactly on the front edge of its shoulder cover. */
+    private static void snapLips(ClothState s) {
+        for (int k = 0; k < LIPSEAM_T.length; k++) {
+            int p = LIPSEAM_PIECE[k];
+            Cloth lip = s.pieces[p];
+            Cloth cover = s.pieces[p == 6 ? 2 : 3];
+            int i = LIPSEAM_LIP[k];
+            int a = LIPSEAM_A[k];
+            int b = LIPSEAM_B[k];
+            float t = LIPSEAM_T[k];
+            float dx = cover.x[a] * (1.0F - t) + cover.x[b] * t - lip.x[i];
+            float dy = cover.y[a] * (1.0F - t) + cover.y[b] * t - lip.y[i];
+            float dz = cover.z[a] * (1.0F - t) + cover.z[b] * t - lip.z[i];
+            lip.x[i] += dx;
+            lip.y[i] += dy;
+            lip.z[i] += dz;
+            lip.px[i] += dx;
+            lip.py[i] += dy;
+            lip.pz[i] += dz;
         }
     }
 
