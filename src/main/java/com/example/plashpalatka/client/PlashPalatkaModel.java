@@ -12,6 +12,7 @@ import com.example.plashpalatka.PlashPalatkaMod;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.ModelLayerLocation;
@@ -22,6 +23,7 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -74,13 +76,18 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
     private static final int MODE_CORD = 2;   // hangs in front: torso pushes it forward
     private static final int MODE_FLAP = 3;   // lies over an arm: only the arm pushes it
 
+    private static final ResourceLocation CLOTH_TEXTURE =
+            new ResourceLocation(PlashPalatkaMod.MODID, "textures/models/armor/plash_palatka_cloth.png");
+
     private static final Topology CAPE = makeCape();
     private static final Topology HOOD = makeHood();
     private static final Topology FLAP_R = makeFlap(-1);
     private static final Topology FLAP_L = makeFlap(1);
     private static final Topology CORD_R = makeCord(-1.3F);
     private static final Topology CORD_L = makeCord(1.3F);
-    private static final Topology[] PIECES = {CAPE, HOOD, FLAP_R, FLAP_L, CORD_R, CORD_L};
+    private static final Topology LIP_R = makeLip(-1);
+    private static final Topology LIP_L = makeLip(1);
+    private static final Topology[] PIECES = {CAPE, HOOD, FLAP_R, FLAP_L, CORD_R, CORD_L, LIP_R, LIP_L};
     private static final int IDX_CAPE = 0;
     private static final int IDX_HOOD = 1;
     private static final float WELD_STIFFNESS = 0.8F;
@@ -350,11 +357,9 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
         float[] ax = {3.5F, 5.0F, 6.5F, 8.0F, 9.0F, 9.2F, 9.1F, 9.0F, 8.9F, 8.8F};      // distance from the body's centre line
         float[] ay = {-0.6F, -1.0F, -1.2F, -0.6F, 1.0F, 3.0F, 5.0F, 7.0F, 9.0F, 11.0F};
         float[] wrap = {0.0F, 0.0F, 0.0F, 0.0F, 0.5F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F};   // how much the sheet curls round the arm
-        // across the sheet, from the front edge to the back edge (which joins the cape): where it sits in z, and
-        // how far the front lip drops down over the front of the shoulder
-        float[] zAcross = {-3.1F, -2.85F, -2.2F, -0.8F, 1.0F, 2.6F};
-        float[] dropAcross = {3.4F, 1.7F, 0.2F, 0.0F, 0.0F, 0.0F};
-        float[] dropRow = {0.0F, 0.3F, 1.0F, 1.0F, 0.8F, 0.6F, 0.4F, 0.2F, 0.1F, 0.0F};
+        // across the sheet, from the front edge to the back edge (which joins the cape): where it sits in z
+        float[] zAcross = {-2.9F, -2.6F, -2.2F, -0.8F, 1.0F, 2.6F};
+        float[] frontRow = {0.75F, 0.9F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F};   // near the neck the front edge stays short
         float radius = 3.4F;
         float[] lx = new float[nc * nr];
         float[] ly = new float[nc * nr];
@@ -364,13 +369,41 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
                 int i = r * nc + c;
                 int k = side < 0 ? c : nc - 1 - c;    // the back edge is the last column on the right, the first on the left
                 float z = zAcross[k];
+                if (z < 0.0F) {
+                    z *= frontRow[r];
+                }
                 float curl = radius - Mth.sqrt(Math.max(0.0F, radius * radius - z * z));
                 lx[i] = side * (ax[r] - wrap[r] * curl);
-                ly[i] = ay[r] + dropAcross[k] * dropRow[r];
+                ly[i] = ay[r];
                 lz[i] = z;
             }
         }
         return new Topology(nc, nr, lx, ly, lz, 106, 64, 22, 28, MODE_FLAP, 4, 0.35F, 1.6F, 0.35F);
+    }
+
+    /**
+     * Loose front panel of the shoulder cover: hangs from the front edge of the cover down the front of the
+     * shoulder. Unlike the cover it is not rigid, so the swinging arm just pushes it aside and it never turns
+     * into a stiff plate in front of the chest. side: -1 = right, +1 = left.
+     */
+    private static Topology makeLip(int side) {
+        int nc = 3;
+        int nr = 5;
+        float[] ax = {5.6F, 6.8F, 8.0F};
+        float[] top = {-1.1F, -1.1F, -0.6F};   // the front edge of the shoulder cover
+        float[] lx = new float[nc * nr];
+        float[] ly = new float[nc * nr];
+        float[] lz = new float[nc * nr];
+        for (int r = 0; r < nr; r++) {
+            for (int c = 0; c < nc; c++) {
+                int i = r * nc + c;
+                int k = side < 0 ? c : nc - 1 - c;
+                lx[i] = side * ax[k];
+                ly[i] = top[k] + r * 1.4F;
+                lz[i] = -2.9F;
+            }
+        }
+        return new Topology(nc, nr, lx, ly, lz, 106, 64, 22, 28, MODE_FLAP, 1, 0.3F, 1.4F, 0.4F);
     }
 
     /** One end of the neck drawstring: a thin ribbon hanging from the knot. */
@@ -531,6 +564,9 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
     @Override
     public void renderToBuffer(PoseStack poseStack, VertexConsumer buffer, int packedLight, int packedOverlay,
                                float red, float green, float blue, float alpha) {
+        // rigid parts first (collar, neck strip), into the buffer the armor layer gave us
+        super.renderToBuffer(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
+
         ClothState s = this.current;
         if (s != null) {
             updatePoses();
@@ -544,12 +580,14 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
                 step(s);
             }
             snapSeams(s);
+            // the cloth has its own texture; asking for it ends the armor batch, which is fine: we are done with it
+            VertexConsumer clothBuffer = Minecraft.getInstance().renderBuffers().bufferSource()
+                    .getBuffer(RenderType.armorCutoutNoCull(CLOTH_TEXTURE));
             PoseStack.Pose pose = poseStack.last();
             for (int k = 0; k < PIECES.length; k++) {
-                drawCloth(s.pieces[k], PIECES[k], pose, buffer, packedOverlay, packedLight, red, green, blue, alpha);
+                drawCloth(s.pieces[k], PIECES[k], pose, clothBuffer, packedOverlay, packedLight, red, green, blue, alpha);
             }
         }
-        super.renderToBuffer(poseStack, buffer, packedLight, packedOverlay, red, green, blue, alpha);
     }
 
     /** Body rotation and limb capsules for this frame (poses were copied from the player model already). */
