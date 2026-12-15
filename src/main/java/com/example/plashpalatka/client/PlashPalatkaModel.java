@@ -59,11 +59,11 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
     private static final Map<LivingEntity, ClothState> STATES = new WeakHashMap<>();
 
     // ---- tuning (model units are 1/16 block; times in seconds) ----
-    private static final float GRAVITY = 110.0F;        // units/s^2
+    private static final float GRAVITY = 150.0F;        // units/s^2
     private static final float DRAG_NORMAL = 0.3F;      // air resistance against the cloth's face
     private static final float DRAG_TANGENT = 0.2F;     // air resistance along the cloth
-    private static final float FLUTTER = 0.22F;         // ripple strength while moving
-    private static final float DAMPING = 0.35F;         // per second
+    private static final float FLUTTER = 0.12F;         // ripple strength while moving
+    private static final float DAMPING = 0.5F;         // per second
     private static final int ITERATIONS = 5;
     private static final float GROUND_Y = 23.6F;        // model-space y of the floor
     private static final float TEX = 128.0F;
@@ -103,7 +103,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
 
     static {
         int firstRow = 4;
-        int lastRow = 9;
+        int lastRow = 11;
         int total = (lastRow - firstRow + 1) * 2;
         SEAM_PIECE = new int[total];
         SEAM_FLAP = new int[total];
@@ -353,7 +353,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
                 lz[i] = 2.6F;
             }
         }
-        return new Topology(nc, nr, lx, ly, lz, 0, 64, 40, 64, MODE_CAPE, 1, 0.15F, 1.15F, 1.0F);
+        return new Topology(nc, nr, lx, ly, lz, 0, 64, 40, 64, MODE_CAPE, 1, 0.15F, 1.5F, 0.75F);
     }
 
     /**
@@ -394,15 +394,15 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
      */
     private static Topology makeFlap(int side) {
         int nc = 6;
-        int nr = 10;
-        float[] ax = {3.5F, 5.0F, 6.5F, 8.0F, 9.0F, 9.2F, 9.1F, 9.0F, 8.9F, 8.8F};      // distance from the body's centre line
-        float[] ay = {-0.6F, -1.0F, -1.2F, -0.6F, 1.0F, 3.0F, 5.0F, 7.0F, 9.0F, 11.0F};
-        float[] wrap = {0.0F, 0.0F, 0.0F, 0.0F, 0.5F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F};   // how much the sheet curls round the arm
+        int nr = 12;
+        float[] ax = {3.5F, 5.0F, 6.5F, 8.0F, 9.0F, 9.2F, 9.1F, 9.0F, 8.9F, 8.8F, 8.8F, 8.6F};      // distance from the body's centre line
+        float[] ay = {-0.6F, -1.0F, -1.2F, -0.6F, 1.0F, 3.0F, 5.0F, 7.0F, 9.0F, 11.0F, 12.4F, 14.4F};   // runs on below the arm, down the side of the hip
+        float[] wrap = {0.0F, 0.0F, 0.0F, 0.0F, 0.5F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F};   // how much the sheet curls round the arm
         // across the sheet, from the front edge to the back edge (which joins the cape): where it sits in z
         float[] zAcross = {-2.9F, -2.6F, -2.2F, -0.8F, 1.0F, 2.6F};
-        float[] frontRow = {0.75F, 0.9F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F};   // near the neck the front edge stays short
-        float[] hemRow = {0, 0, 0, 0, 0, 0, 0, 0, 0.5F, 1.0F};                     // the hem is rounded, not cut straight
-        float[] hemAcross = {0.0F, 0.0F, 0.0F, 0.0F, 0.8F, 2.0F};   // the front corner stays long: the front drape ends exactly on it
+        float[] frontRow = {0.75F, 0.9F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F};   // near the neck the front edge stays short
+        float[] hemRow = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.0F};                   // only the last row is lifted at the front: the hem slopes down towards the back
+        float[] hemAcross = {1.6F, 1.2F, 0.8F, 0.4F, 0.1F, 0.0F};
         float radius = 3.4F;
         float[] lx = new float[nc * nr];
         float[] ly = new float[nc * nr];
@@ -441,7 +441,8 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
         float[] lz = new float[nc * nr];
         for (int r = 0; r < nr; r++) {
             float t = (float) r / (nr - 1);
-            float y = -0.6F + r * (11.6F / (nr - 1));   // the last row lands on the cover's lowest front point
+            float bottom = cover.ly[(cover.nr - 1) * cover.nc + coverCol];   // the cover's lowest front point
+            float y = -0.6F + r * ((bottom + 0.6F) / (nr - 1));       // the last row lands on it
             float outer = Math.abs(coverEdge(cover, coverCol, y, 0));
             float curve = 0.55F * t + 0.45F * t * t;                // smooth curved edge, steeper towards the tip
             float inner = 5.0F + (outer - 5.0F) * curve;
@@ -965,6 +966,17 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
                         tv.x = -4.6F;
                     }
                     moved = true;
+                }
+            }
+            if (mode == MODE_HOOD) {
+                // the hood rests on top of the shoulder cover instead of sinking into it, so no slit opens between them
+                float axx = Math.abs(tv.x);
+                if (axx > 3.2F && axx < 9.0F && tv.z > -3.0F && tv.z < 2.4F) {
+                    float top = shoulderY(axx) - 0.45F;
+                    if (tv.y > top && tv.y < top + 4.0F) {
+                        tv.y = top;
+                        moved = true;
+                    }
                 }
             }
             if (moved) {
