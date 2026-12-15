@@ -158,7 +158,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
             for (int r = 1; r < lip.nr; r++) {
                 int i = r * lip.nc + outerCol;
                 float y = lip.ly[i];
-                boolean beyond = y > cover.ly[(cover.nr - 1) * cover.nc + coverCol];   // hangs free below the cover's hem
+                boolean beyond = y > cover.ly[(cover.nr - 1) * cover.nc + coverCol] + 0.05F;   // hangs free below the cover's hem
                 int rr = 3;
                 while (rr < cover.nr - 2 && cover.ly[(rr + 1) * cover.nc + coverCol] < y) {
                     rr++;
@@ -402,7 +402,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
         float[] zAcross = {-2.9F, -2.6F, -2.2F, -0.8F, 1.0F, 2.6F};
         float[] frontRow = {0.75F, 0.9F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F, 1.0F};   // near the neck the front edge stays short
         float[] hemRow = {0, 0, 0, 0, 0, 0, 0, 0, 0.5F, 1.0F};                     // the hem is rounded, not cut straight
-        float[] hemAcross = {2.0F, 0.8F, 0.0F, 0.0F, 0.8F, 2.0F};
+        float[] hemAcross = {0.0F, 0.0F, 0.0F, 0.0F, 0.8F, 2.0F};   // the front corner stays long: the front drape ends exactly on it
         float radius = 3.4F;
         float[] lx = new float[nc * nr];
         float[] ly = new float[nc * nr];
@@ -441,7 +441,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
         float[] lz = new float[nc * nr];
         for (int r = 0; r < nr; r++) {
             float t = (float) r / (nr - 1);
-            float y = -0.6F + r * 1.0F;
+            float y = -0.6F + r * (11.6F / (nr - 1));   // the last row lands on the cover's lowest front point
             float outer = Math.abs(coverEdge(cover, coverCol, y, 0));
             float curve = 0.55F * t + 0.45F * t * t;                // smooth curved edge, steeper towards the tip
             float inner = 5.0F + (outer - 5.0F) * curve;
