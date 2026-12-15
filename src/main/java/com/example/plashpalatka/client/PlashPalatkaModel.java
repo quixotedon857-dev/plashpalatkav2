@@ -358,7 +358,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
 
     /**
      * Hood folded down: a funnel (cone) of cloth around the back and sides of the neck. Because it is a ring
-     * and not a flat sheet it has real volume; its two top rings are pinned so it keeps that shape.
+     * and not a flat sheet it has real volume; its top four rings are pinned so it keeps that shape (only the hem moves).
      */
     private static Topology makeHood() {
         int nc = 7;
@@ -378,12 +378,16 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
                 float f = Math.max(0.0F, Mth.cos(theta));
                 float q = f * f;                                   // 0 at the sides, 1 straight behind
                 float reach = radius * (1.0F - q) + backReach[r] * q;
-                lx[i] = radius * Mth.sin(theta);
-                ly[i] = -1.6F + r * 1.0F;
+                float x = radius * Mth.sin(theta);
+                // straight behind the neck the hood hangs down in a bunch; to the sides it lies on the shoulder cover
+                float yBehind = -1.6F + r * 1.0F;
+                float yOnShoulder = shoulderY(Math.abs(x)) - 0.5F;
+                lx[i] = x;
+                ly[i] = yBehind * q + yOnShoulder * (1.0F - q);
                 lz[i] = reach * Mth.cos(theta);
             }
         }
-        return new Topology(nc, nr, lx, ly, lz, 44, 64, 24, 20, MODE_HOOD, 2, 0.25F, 1.3F, 0.4F);
+        return new Topology(nc, nr, lx, ly, lz, 44, 64, 24, 20, MODE_HOOD, 4, 0.25F, 1.3F, 0.4F);
     }
 
     /**
