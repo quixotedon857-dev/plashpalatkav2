@@ -91,6 +91,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
     private static final int IDX_CAPE = 0;
     private static final int IDX_HOOD = 1;
     private static final float WELD_STIFFNESS = 0.8F;
+    private static final float CAPE_WALL = 2.2F;   // in body space: the cape stays behind this plane
 
     // Welds between the back edge of each shoulder cover and the side edge of the cape, so they stay one garment.
     // Each cover particle is tied to the point a fraction SEAM_T of the way between two neighbouring cape edge particles.
@@ -157,6 +158,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
             for (int r = 1; r < lip.nr; r++) {
                 int i = r * lip.nc + outerCol;
                 float y = lip.ly[i];
+                boolean beyond = y > cover.ly[(cover.nr - 1) * cover.nc + coverCol];   // hangs free below the cover's hem
                 int rr = 3;
                 while (rr < cover.nr - 2 && cover.ly[(rr + 1) * cover.nc + coverCol] < y) {
                     rr++;
@@ -167,7 +169,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
                 LIPSEAM_LIP[n] = i;
                 LIPSEAM_A[n] = rr * cover.nc + coverCol;
                 LIPSEAM_B[n] = (rr + 1) * cover.nc + coverCol;
-                LIPSEAM_T[n] = Mth.clamp((y - y0) / (y1 - y0), 0.0F, 1.0F);
+                LIPSEAM_T[n] = beyond ? -1.0F : Mth.clamp((y - y0) / (y1 - y0), 0.0F, 1.0F);
                 n++;
             }
         }
@@ -431,7 +433,7 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
      */
     private static Topology makeLip(int side) {
         int nc = 4;
-        int nr = 10;
+        int nr = 13;
         Topology cover = side < 0 ? FLAP_R : FLAP_L;
         int coverCol = side < 0 ? 0 : cover.nc - 1;      // the front edge of the cover
         float[] lx = new float[nc * nr];
@@ -808,6 +810,9 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
             int a = LIPSEAM_A[k];
             int b = LIPSEAM_B[k];
             float t = LIPSEAM_T[k];
+            if (t < 0.0F) {
+                continue;
+            }
             float dx = cover.x[a] * (1.0F - t) + cover.x[b] * t - lip.x[i];
             float dy = cover.y[a] * (1.0F - t) + cover.y[b] * t - lip.y[i];
             float dz = cover.z[a] * (1.0F - t) + cover.z[b] * t - lip.z[i];
@@ -926,6 +931,11 @@ public class PlashPalatkaModel<T extends LivingEntity> extends HumanoidModel<T> 
                 // hangs behind the body: anything inside the torso is pushed back
                 if (Math.abs(tv.x) < 4.5F && tv.y > -1.0F && tv.y < 12.5F && tv.z > -2.6F && tv.z < 2.5F) {
                     tv.z = 2.5F;
+                    moved = true;
+                }
+                // the cape never goes round to the front, however hard it is flung (jumping, sprinting, falling)
+                if (tv.z < CAPE_WALL) {
+                    tv.z = CAPE_WALL;
                     moved = true;
                 }
             } else if (mode == MODE_CORD) {
