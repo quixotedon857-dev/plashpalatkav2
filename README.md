@@ -84,3 +84,14 @@ src/main/java/com/example/plashpalatka/
   client/ClientModEvents.java     model layer registration
 src/main/resources/            mods.toml, lang, item model, textures, recipe, advancement
 ```
+
+
+## Texture note (female-gender / armor-overlay mods)
+
+The simulated cloth uses its own texture, `textures/models/armor/plash_palatka_cloth.png`. The armor texture `plash_palatka.png` holds only the collar band and neck strip and is otherwise transparent, so mods that re-use the armor texture for other body shapes (for example drawing chest armor on breasts) draw nothing instead of a slab of cloth.
+
+The front of each shoulder has a tapered, loose drape: wide at the neck side, running diagonally down the front of the upper arm to a point on the outside, and tied along its outer edge to the shoulder cover so it is one piece of cloth.
+
+## Dyeing
+
+The cape is dyeable like leather armor: put it in a crafting grid with any dyes (several dyes mix), and wash the colour off in a water cauldron. The cape, hood, shoulder drapes, collar and inventory icon take the colour; the white drawstring, wooden buttons and leather straps keep their own. The undyed cape is the standard olive-khaki #6B6E58. The worn and icon textures are stored as neutral grey (an average pixel is 235/255) and tinted by the game, so `tools/generate_textures.py` converts the khaki painting to grey.
