@@ -36,6 +36,7 @@ public class PlashPalatkaMod {
     private void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(ModItems.PLASH_PALATKA);
+            event.accept(ModItems.PILOTKA);
         }
     }
 }

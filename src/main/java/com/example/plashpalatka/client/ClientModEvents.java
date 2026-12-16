@@ -19,6 +19,7 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
         event.registerLayerDefinition(PlashPalatkaModel.LAYER_LOCATION, PlashPalatkaModel::createBodyLayer);
+        event.registerLayerDefinition(PilotkaModel.LAYER_LOCATION, PilotkaModel::createBodyLayer);
     }
 
     /** Tints the inventory icon with the dye colour (layer 0 only; the straps stay brown). */
@@ -40,5 +41,6 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
         PlashPalatkaModel.bake(event.getEntityModels());
+        PilotkaModel.bake(event.getEntityModels());
     }
 }

@@ -12,6 +12,9 @@ public final class ModItems {
     public static final RegistryObject<Item> PLASH_PALATKA =
             ITEMS.register("plash_palatka", () -> new PlashPalatkaItem(new Item.Properties()));
 
+    public static final RegistryObject<Item> PILOTKA =
+            ITEMS.register("pilotka", () -> new PilotkaItem(new Item.Properties()));
+
     private ModItems() {
     }
 }
