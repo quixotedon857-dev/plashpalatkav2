@@ -65,14 +65,13 @@ public class PilotkaModel<T extends LivingEntity> extends HumanoidModel<T> {
 
     // mesh resolution
     private static final int NS = 16;                    // rows along the cap, front to back
-    private static final int HALF = 12;                  // columns from the ridge to one side's band
+    private static final int HALF = 16;                  // columns from the ridge to one side's band
     private static final int NT = 2 * HALF;
-    private static final int CUFF_COLS = 2;              // columns of the cuff, from the band upwards
+    private static final int CUFF_COLS = 1;              // columns of the cuff, from the band upwards
 
     // shape (head space, y points down; the head box is y -8..0, the skin's hair layer reaches -8.5)
     private static final float Z0 = -4.75F;
     private static final float Z1 = 4.75F;
-    private static final float YC = -8.65F;              // height where roof and wall meet (before rounding)
     private static final float RC = 0.9F;                // radius of that rounding
     private static final float CUFF_OFFSET = 0.2F;
 
@@ -139,8 +138,8 @@ public class PilotkaModel<T extends LivingEntity> extends HumanoidModel<T> {
         }
 
         // the star badge on the front panel, just in front of it
-        float half = 1.4F;
-        float yTop = -9.45F;
+        float half = 1.15F;
+        float yTop = -8.95F;
         float yBottom = yTop + 2.0F * half;
         float z = Z0 - 0.03F;
         float u0 = (BADGE_U + INSET) / TEX_W;
@@ -184,31 +183,38 @@ public class PilotkaModel<T extends LivingEntity> extends HumanoidModel<T> {
     private static float[][] profile(float s) {
         float w = 4.85F + 0.15F * (float) Math.sin(Math.PI * s);                      // half width
         float yb = -6.2F + 0.85F * sstep(0.0F, 0.5F, s);                                // band height: higher at the sides/back
-        float yt = -10.0F - 0.95F * (float) Math.pow(s, 1.2) - 0.5F * (float) Math.sin(Math.PI * s);   // ridge height
+        float arch = (float) Math.sin(Math.PI * Math.pow(s, 1.3));                      // 0 at the ends, 1 at s = 0.6
+        float yc = -8.85F - 1.1F * arch;                  // height where roof and wall meet (before rounding): the side arch
+        float yt = -9.45F - 0.3F * s - 2.0F * arch;       // ridge height: low bow and stern, high just behind the middle
 
         // roof direction (from the corner towards the ridge)
         float dx = -w;
-        float dy = yt - YC;
+        float dy = yt - yc;
         float len = (float) Math.sqrt(dx * dx + dy * dy);
         dx /= len;
         dy /= len;
         float p0x = w + dx * RC;
-        float p0y = YC + dy * RC;
-        float p2y = YC + RC;
+        float p0y = yc + dy * RC;
+        float p2y = yc + RC;
 
-        // dense polyline: ridge, roof (a taut, slightly domed curve, not a straight gable), rounded corner
-        // (quadratic bezier), wall, band
+        // dense polyline: ridge, roof (a taut tent whose middle is sunk into a groove running front to back, with a raised
+        // lip either side, like the real cap), rounded corner (quadratic bezier), wall, band
         List<float[]> pts = new ArrayList<>();
-        for (int k = 0; k <= 8; k++) {
-            float r = k / 8.0F;
-            pts.add(new float[] {p0x * r, yt + (p0y - yt) * (0.35F * r + 0.65F * (float) Math.pow(r, 1.8))});
+        float depth = 1.9F * (float) Math.pow(arch, 0.8);                               // depth of the central groove
+        float xw = 2.0F + 0.5F * arch;                                                  // half width of the groove
+        for (int k = 0; k <= 24; k++) {
+            float r = k / 24.0F;
+            float x = p0x * r;
+            float roof = yt + (p0y - yt) * (0.8F * r + 0.2F * (float) Math.pow(r, 1.5))
+                    + depth * (1.0F - sstep(0.0F, xw, x));                              // the groove sinks the middle
+            pts.add(new float[] {x, roof});
         }
         for (int k = 1; k < 16; k++) {
             float u = k / 16.0F;
             float a = (1.0F - u) * (1.0F - u);
             float b = 2.0F * u * (1.0F - u);
             float c = u * u;
-            pts.add(new float[] {a * p0x + b * w + c * w, a * p0y + b * YC + c * p2y});
+            pts.add(new float[] {a * p0x + b * w + c * w, a * p0y + b * yc + c * p2y});
         }
         pts.add(new float[] {w, p2y});
         pts.add(new float[] {w, yb});
