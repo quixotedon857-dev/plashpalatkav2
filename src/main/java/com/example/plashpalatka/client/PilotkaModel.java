@@ -65,14 +65,13 @@ public class PilotkaModel<T extends LivingEntity> extends HumanoidModel<T> {
 
     // mesh resolution
     private static final int NS = 16;                    // rows along the cap, front to back
-    private static final int HALF = 16;                  // columns from the ridge to one side's band
+    private static final int HALF = 36;                  // columns from the ridge to one side's band
     private static final int NT = 2 * HALF;
-    private static final int CUFF_COLS = 1;              // columns of the cuff, from the band upwards
+    private static final int CUFF_COLS = 2;              // columns of the cuff, from the band upwards
 
     // shape (head space, y points down; the head box is y -8..0, the skin's hair layer reaches -8.5)
     private static final float Z0 = -4.75F;
     private static final float Z1 = 4.75F;
-    private static final float RC = 0.9F;                // radius of that rounding
     private static final float CUFF_OFFSET = 0.2F;
 
     /** Every vertex: x, y, z, nx, ny, nz, u, v (u and v already divided by the texture size); 4 per quad. */
@@ -181,33 +180,40 @@ public class PilotkaModel<T extends LivingEntity> extends HumanoidModel<T> {
      * down the wall to the band: HALF + 1 points {x, y} spaced evenly along the curve.
      */
     private static float[][] profile(float s) {
-        float w = 4.85F + 0.15F * (float) Math.sin(Math.PI * s);                      // half width
-        float yb = -6.2F + 0.85F * sstep(0.0F, 0.5F, s);                                // band height: higher at the sides/back
-        float arch = (float) Math.sin(Math.PI * Math.pow(s, 1.3));                      // 0 at the ends, 1 at s = 0.6
-        float yc = -8.85F - 1.1F * arch;                  // height where roof and wall meet (before rounding): the side arch
-        float yt = -9.45F - 0.3F * s - 2.0F * arch;       // ridge height: low bow and stern, high just behind the middle
+        float w = 4.6F + 0.1F * (float) Math.sin(Math.PI * s);                         // half width: just wider than the head
+        float yb = -6.2F + 0.15F * sstep(0.0F, 0.5F, s);                                // band height: higher at the sides/back
+        float arch = (float) Math.sin(Math.PI * Math.pow(s, 1.6));                      // 0 at the ends, 1 at s = 0.68
+        float yt = -9.2F - 0.8F * s - 1.7F * arch;        // height of the crest: low bow and stern, high behind the middle
+        float yc = -8.9F - 0.6F * arch;                   // height where the wall ends and the sloping roof starts
+        float rc = 0.6F;                                  // small rounding of that edge: no puffy shoulders
 
-        // roof direction (from the corner towards the ridge)
-        float dx = -w;
+        // The crest is 2 * XE wide; from its edge the roof is a straight slope down to the wall (a tent), which keeps
+        // the cap close to the head. Direction from the wall corner towards the crest edge:
+        final float xe = 1.7F;
+        float dx = xe - w;
         float dy = yt - yc;
         float len = (float) Math.sqrt(dx * dx + dy * dy);
         dx /= len;
         dy /= len;
-        float p0x = w + dx * RC;
-        float p0y = yc + dy * RC;
-        float p2y = yc + RC;
+        float p0x = w + dx * rc;
+        float p0y = yc + dy * rc;
+        float p2y = yc + rc;
 
-        // dense polyline: ridge, roof (a taut tent whose middle is sunk into a groove running front to back, with a raised
-        // lip either side, like the real cap), rounded corner (quadratic bezier), wall, band
+        // dense polyline: crest with three sharp V creases, sloping roof, rounded edge (quadratic bezier), wall, band
         List<float[]> pts = new ArrayList<>();
-        float depth = 1.9F * (float) Math.pow(arch, 0.8);                               // depth of the central groove
-        float xw = 2.0F + 0.5F * arch;                                                  // half width of the groove
-        for (int k = 0; k <= 24; k++) {
-            float r = k / 24.0F;
-            float x = p0x * r;
-            float roof = yt + (p0y - yt) * (0.8F * r + 0.2F * (float) Math.pow(r, 1.5))
-                    + depth * (1.0F - sstep(0.0F, xw, x));                              // the groove sinks the middle
-            pts.add(new float[] {x, roof});
+        // Control points of the crest: x and depth below the crest line. Linear between them, so the creases stay
+        // sharp: four standing crests (x = +-0.6 and +-1.7) with a V crease between each pair (x = 0 and +-1.15).
+        float ga = (float) Math.pow(arch, 0.8);                                         // 0 at the ends: creases fade out
+        float[] gx = {0.0F, 0.6F, 1.15F, xe, p0x};
+        float[] gh = {2.2F * ga, 0.0F, 2.2F * ga, 0.0F, p0y - yt};
+        for (int k = 0; k <= 80; k++) {
+            float x = p0x * k / 80.0F;
+            int seg = 0;
+            while (seg < gx.length - 2 && x > gx[seg + 1]) {
+                seg++;
+            }
+            float f = (x - gx[seg]) / (gx[seg + 1] - gx[seg]);
+            pts.add(new float[] {x, yt + gh[seg] + (gh[seg + 1] - gh[seg]) * f});
         }
         for (int k = 1; k < 16; k++) {
             float u = k / 16.0F;
